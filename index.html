@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StellarPulse x402 — Autonomous Agent Payment Settlement &amp; Soroban RPC Studio</title>
+  <meta name="description" content="Zero-dependency browser studio for Stellar Testnet x402 HTTP-402 AI agent micropayments, atomic multi-op splits, time-bounded Claimable Balance escrows, and live Horizon/Soroban RPC telemetry." />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@13.1.0/dist/stellar-sdk.min.js"></script>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-box" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+          <defs>
+            <linearGradient id="stGrad" x1="0" y1="0" x2="36" y2="36">
+              <stop offset="0%" stop-color="#facc15" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <circle cx="18" cy="18" r="14" stroke="url(#stGrad)" stroke-width="2.2" />
+          <path d="M8 22L28 11M8 26L28 15" stroke="url(#stGrad)" stroke-width="2.3" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div>
+        <h1>StellarPulse <span class="badge">x402 · Full Orbit</span></h1>
+        <p class="subtitle">Real On-Chain Stellar Testnet Agentic Micropayments, Native Escrow &amp; Soroban RPC Lens</p>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <span class="net-chip">Stellar Testnet · Horizon + Soroban</span>
+      <span id="globalStatus" class="status-pill status-idle">
+        <span class="dot"></span>
+        <span id="globalStatusText">Ready</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- WALLET BAR -->
+    <section class="card wallet-banner">
+      <div class="wallet-head">
+        <div>
+          <h2>1-Click Ephemeral Testnet Agent Wallets (Official Friendbot)</h2>
+          <p class="muted">
+            Generates real Ed25519 Stellar keypairs locally in your browser (Buyer AI Agent + API Provider Agent + Facilitator) and funds them with <strong>10,000 free Testnet XLM</strong> via <code>friendbot.stellar.org</code>.
+          </p>
+        </div>
+        <div class="actions">
+          <button id="provisionWalletsBtn" class="btn btn-primary" type="button">Generate &amp; Fund Agent Wallets</button>
+          <button id="refreshBalancesBtn" class="btn btn-ghost" type="button" disabled>Refresh Horizon Balances</button>
+        </div>
+      </div>
+
+      <div id="walletAlert" class="alert hidden"></div>
+
+      <div class="grid-3">
+        <article class="wallet-card">
+          <div class="wallet-role">Buyer AI Agent <span class="tag tag-blue">Payer</span></div>
+          <div id="buyerPub" class="mono addr">Not provisioned yet</div>
+          <div class="wallet-bal-row">
+            <span class="muted small">Testnet Balance</span>
+            <strong id="buyerBal" class="bal-val">— XLM</strong>
+          </div>
+        </article>
+        <article class="wallet-card">
+          <div class="wallet-role">API Provider Agent <span class="tag tag-gold">Merchant</span></div>
+          <div id="providerPub" class="mono addr">Not provisioned yet</div>
+          <div class="wallet-bal-row">
+            <span class="muted small">Testnet Balance</span>
+            <strong id="providerBal" class="bal-val">— XLM</strong>
+          </div>
+        </article>
+        <article class="wallet-card">
+          <div class="wallet-role">x402 Facilitator <span class="tag tag-mint">10% Split / Verifier</span></div>
+          <div id="facilitatorPub" class="mono addr">Not provisioned yet</div>
+          <div class="wallet-bal-row">
+            <span class="muted small">Testnet Balance</span>
+            <strong id="facilitatorBal" class="bal-val">— XLM</strong>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="StellarPulse x402 Modules">
+      <button class="tab active" data-tab="x402" role="tab" aria-selected="true">
+        1. x402 Pay-Per-Call Settlement
+      </button>
+      <button class="tab" data-tab="escrow" role="tab" aria-selected="false">
+        2. Atomic Split &amp; Claimable Escrow
+      </button>
+      <button class="tab" data-tab="telemetry" role="tab" aria-selected="false">
+        3. Horizon + Soroban RPC Lens
+      </button>
+      <button class="tab" data-tab="ledger" role="tab" aria-selected="false">
+        4. Verified On-Chain Ledger <span id="txCountPill" class="count-pill">0 txs</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: x402 AGENTIC MICROPAYMENTS -->
+    <section id="tab-x402" class="panel active" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>HTTP 402 Payment Required → Real Stellar Testnet Settlement → Horizon Verification</h2>
+          <p class="muted">
+            Simulates an autonomous AI agent calling a paywalled API endpoint, receiving a signed <code>X-PAYMENT-REQUIRED</code> challenge with a unique replay-safe <code>Memo.text</code> nonce, settling live on Stellar Testnet in ~5 seconds, and verifying independently on Horizon before unlocking the payload.
+          </p>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Select Paywalled Agent Resource</h3>
+            <span class="chip">Protocol: x402 / Stellar</span>
+          </div>
+          <div class="field-group">
+            <label for="resourceSelect">Gated API Endpoint</label>
+            <select id="resourceSelect" class="select full">
+              <option value="orderbook">GET /v1/dex/sdex-orderbook-alpha — 0.25 XLM</option>
+              <option value="inference">POST /v1/ai/reasoning-burst — 0.75 XLM</option>
+              <option value="oracle">GET /v1/oracle/usdc-fx-attestation — 0.15 XLM</option>
+            </select>
+          </div>
+          <div class="actions">
+            <button id="request402Btn" class="btn btn-secondary" type="button">Step 1: Request Resource (Trigger HTTP 402)</button>
+            <button id="settle402Btn" class="btn btn-primary" type="button" disabled>Step 2: Sign, Broadcast &amp; Verify on Stellar</button>
+          </div>
+          <div id="x402Alert" class="alert hidden" style="margin-top:12px;"></div>
+
+          <div class="step-flow">
+            <div id="flow1" class="flow-item"><span class="flow-num">1</span> HTTP <code>402 Payment Required</code> Challenge Issued</div>
+            <div id="flow2" class="flow-item"><span class="flow-num">2</span> Ed25519 Payment + Nonce Memo Broadcast to Horizon</div>
+            <div id="flow3" class="flow-item"><span class="flow-num">3</span> Independent Horizon Verification &amp; Replay Check</div>
+            <div id="flow4" class="flow-item"><span class="flow-num">4</span> <code>200 OK</code> Resource Unlocked + SHA-256 Receipt</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live HTTP 402 Wire Trace &amp; Unlocked Response</h3>
+            <span id="x402HttpBadge" class="chip">Idle</span>
+          </div>
+          <pre id="x402Console" class="code-box">1. Click "Generate &amp; Fund Agent Wallets" above (or run Step 1 directly).
+2. Trigger HTTP 402 to inspect the machine-readable X-PAYMENT-REQUIRED challenge.
+3. Broadcast a real Stellar Testnet payment with unique Memo nonce and verify live on Horizon.</pre>
+          <div id="x402ProofBar" class="proof-bar hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ATOMIC MULTI-OP SPLIT & CLAIMABLE BALANCE ESCROW -->
+    <section id="tab-escrow" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Stellar Native Primitives: Atomic Multi-Op Revenue Split &amp; Time-Bounded Escrow</h2>
+          <p class="muted">
+            Showcases two features that make Stellar ideal for autonomous agent commerce without custom smart contract overhead:
+            <strong>atomic multi-operation fee splits</strong> (90% merchant + 10% facilitator in 1 tx) and <strong>native Claimable Balance escrows</strong> with time-locked clawback predicates.
+          </p>
+        </div>
+      </div>
+
+      <div id="escrowAlert" class="alert hidden"></div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>A. Atomic 2-Operation Split Payment</h3>
+            <span class="chip">90% Provider · 10% Facilitator</span>
+          </div>
+          <p class="muted small" style="margin-bottom:12px;">
+            Bundles two native <code>Operation.payment</code> calls into one atomic Stellar transaction. Either both legs settle in the same 5-second ledger, or neither executes.
+          </p>
+          <div class="field-group">
+            <label for="splitAmountInput">Gross Settlement Amount (Testnet XLM)</label>
+            <input id="splitAmountInput" type="number" step="0.1" min="0.2" max="100" value="2.0" class="input full mono" />
+          </div>
+          <div class="field-group">
+            <label for="splitMemoInput">Settlement Reference Memo (max 28 bytes)</label>
+            <input id="splitMemoInput" type="text" maxlength="28" value="x402-split-settlement" class="input full mono" />
+          </div>
+          <button id="runSplitBtn" class="btn btn-primary" type="button">Execute Live Atomic Split on Testnet</button>
+          <pre id="splitOut" class="code-box" style="margin-top:12px;">Waiting for atomic split execution...</pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>B. Time-Bounded Agent Escrow (Claimable Balance)</h3>
+            <span class="chip">Operation.createClaimableBalance</span>
+          </div>
+          <p class="muted small" style="margin-bottom:12px;">
+            Locks Testnet XLM in a native Stellar Claimable Balance where the <strong>Provider Agent</strong> can claim upon delivery, while the <strong>Buyer Agent</strong> has a built-in refund predicate after the SLA timeout window.
+          </p>
+          <div class="field-group">
+            <label for="escrowAmountInput">Escrow Deposit Amount (Testnet XLM)</label>
+            <input id="escrowAmountInput" type="number" step="0.1" min="0.5" max="100" value="1.5" class="input full mono" />
+          </div>
+          <div class="field-group">
+            <label for="escrowTimeoutSelect">Buyer Refund Predicate Window</label>
+            <select id="escrowTimeoutSelect" class="select full">
+              <option value="300">5 minutes (300s SLA timeout)</option>
+              <option value="3600" selected>1 hour (3,600s SLA timeout)</option>
+              <option value="86400">24 hours (86,400s SLA timeout)</option>
+            </select>
+          </div>
+          <button id="runEscrowBtn" class="btn btn-secondary" type="button">Create Live Claimable Balance Escrow</button>
+          <pre id="escrowOut" class="code-box" style="margin-top:12px;">Waiting for escrow creation...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE HORIZON + SOROBAN RPC TELEMETRY -->
+    <section id="tab-telemetry" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Live Stellar Horizon &amp; Soroban RPC Health, Fee Stats &amp; Jitter Lens</h2>
+          <p class="muted">
+            Direct browser probes to <code>horizon-testnet.stellar.org</code> and <code>soroban-testnet.stellar.org</code> measuring ledger finality, stroop fee percentiles, Soroban protocol version, and 5-probe tail latency.
+          </p>
+        </div>
+        <div class="actions">
+          <button id="probeTelemetryBtn" class="btn btn-primary" type="button">Run Horizon + Soroban Probe</button>
+          <button id="probeJitterBtn" class="btn btn-secondary" type="button">Run 5x Horizon Jitter</button>
+        </div>
+      </div>
+
+      <div id="teleAlert" class="alert hidden"></div>
+
+      <div class="grid-4">
+        <article class="stat-card">
+          <span class="stat-label">Latest Testnet Ledger</span>
+          <strong id="statLedger" class="stat-value">—</strong>
+          <span id="statLedgerSub" class="stat-sub">Horizon latest sequence</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Soroban RPC Status</span>
+          <strong id="statSoroban" class="stat-value">—</strong>
+          <span id="statSorobanSub" class="stat-sub">getHealth + getLatestLedger</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Base / P90 Fee</span>
+          <strong id="statFee" class="stat-value">—</strong>
+          <span id="statFeeSub" class="stat-sub">stroops (1 XLM = 10⁷ stroops)</span>
+        </article>
+        <article class="stat-card accent-card">
+          <span class="stat-label">Avg Settlement Latency</span>
+          <strong id="statLatency" class="stat-value">—</strong>
+          <span id="statLatencySub" class="stat-sub">Horizon + Soroban RTT</span>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>5-Probe Horizon RPC Tail-Latency Sparkline</h3>
+          <span id="jitterBadge" class="chip">Click "Run 5x Horizon Jitter"</span>
+        </div>
+        <div id="jitterContainer" class="jitter-box-wrap">
+          <div class="empty-state">Click "Run 5x Horizon Jitter" to measure 5 sequential live Horizon probes.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Recent Testnet Ledgers (Live Horizon Stream)</h3>
+          <span class="chip">GET /ledgers?order=desc&amp;limit=5</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ledger Sequence</th>
+                <th>Closed At (UTC)</th>
+                <th>Successful Txs</th>
+                <th>Operations</th>
+                <th>Protocol</th>
+              </tr>
+            </thead>
+            <tbody id="ledgersBody">
+              <tr><td colspan="5" class="empty-cell">Click "Run Horizon + Soroban Probe" to load live Stellar Testnet ledgers.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: VERIFIED ON-CHAIN LEDGER -->
+    <section id="tab-ledger" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Verified On-Chain Stellar Testnet Settlement Ledger</h2>
+          <p class="muted">
+            Every transaction below is a real confirmed Stellar Testnet transaction with an immutable Horizon hash, clickable <code>stellar.expert</code> explorer proof, and Web Crypto SHA-256 settlement receipt.
+          </p>
+        </div>
+        <div class="actions">
+          <button id="exportLedgerBtn" class="btn btn-ghost" type="button" disabled>Export Receipts JSON</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Type &amp; Timestamp</th>
+                <th>Memo / Reference</th>
+                <th>Amount &amp; Ledger</th>
+                <th>Stellar Testnet Tx Hash</th>
+                <th>Receipt Digest</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <tr><td colspan="5" class="empty-cell">Execute an x402 settlement, atomic split, or escrow above to record live confirmed hashes here.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>StellarPulse x402 · Built for Stellar Hacks: Full Orbit (DoraHacks)</span>
+    <span>100% Testnet · Real Ed25519 signatures via @stellar/stellar-sdk · Zero custody / Never use Mainnet secrets</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
